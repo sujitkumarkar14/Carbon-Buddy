@@ -19,14 +19,15 @@ This document maps repository evidence to the hackathon rubric so evaluators can
 ## Code Quality
 
 - **Strict TypeScript** — `tsc -b --noEmit` in `npm run validate`; no explicit `any`.
-- **ESLint** — root `eslint.config.js` covers client, shared, and `functions/src` (Node globals, `no-explicit-any`, structured `console` policy).
+- **ESLint** — root `eslint.config.js` covers client, shared, and `functions/src`; `no-console` enforced outside logger modules.
+- **Structured logging** — `src/lib/logging/logger.ts` and `functions/src/logger.ts` are the only modules that call `console` directly.
 - **Prettier** — enforced via `npm run format:check` in validate.
 - **Modular deterministic engines** — carbon math, guardrails, scoring, planners live in `src/lib/` as pure TypeScript.
 - **Function length gate** — `npm run check:functions` fails builds when `function` declarations exceed 50 LOC in `src/`, `shared/`, `functions/src/`.
 - **Refactored modules** — Travel planner (`src/features/travel/*`), map picker (`src/components/maps/*`), door-to-door plan builder (`functions/src/doorToDoor/*`).
 - **CI** — GitHub Actions runs `npm run validate`, coverage, and high-severity audits on every push/PR.
 
-**Verify:** `npm run validate` · `npm run check:functions`
+**Verify:** `npm run validate` · `npm run check:functions` · [CODE_QUALITY.md](CODE_QUALITY.md)
 
 ---
 

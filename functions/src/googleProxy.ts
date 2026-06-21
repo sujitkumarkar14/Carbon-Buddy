@@ -1,6 +1,7 @@
 import { fetchAirQualityLive } from './aqiLive';
 import { computeDoorToDoorRoutes } from './doorToDoor/getDoorToDoorRoutes';
 import type { DoorToDoorRequest } from './doorToDoor/validators';
+import { logStructured } from './logger';
 import { fetchNearbyTransitLive } from './placesLive';
 import { fetchRoutesLive } from './routesLive';
 
@@ -63,9 +64,11 @@ export const getDoorToDoorRoutes = async (input: DoorToDoorRequest) => {
     const result = await computeDoorToDoorRoutes(input, requestId);
     return { ...result, requestId };
   } catch {
-    console.error(
-      JSON.stringify({ level: 'error', message: 'getDoorToDoorRoutes failed', requestId }),
-    );
+    logStructured({
+      level: 'error',
+      message: 'getDoorToDoorRoutes failed',
+      context: { requestId },
+    });
     return {
       plans: [],
       liveAvailable: false,

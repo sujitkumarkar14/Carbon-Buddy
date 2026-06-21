@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.generateWithVertex = void 0;
 const vertexai_1 = require("@google-cloud/vertexai");
+const logger_1 = require("./logger");
 const getProject = () => process.env.GCLOUD_PROJECT ?? process.env.GOOGLE_CLOUD_PROJECT ?? 'my-carbonbuddy';
 const getModelName = () => process.env.VERTEX_GEMINI_MODEL ?? 'gemini-2.5-flash';
 const getLocations = () => {
@@ -24,7 +25,12 @@ const generateWithVertex = async (prompt) => {
         }
         catch (error) {
             lastError = error;
-            console.error(`Vertex generate failed (${location})`, error);
+            (0, logger_1.logStructured)({
+                level: 'error',
+                message: 'Vertex generate failed',
+                context: { location },
+                error: error instanceof Error ? error : new Error(String(error)),
+            });
         }
     }
     throw lastError instanceof Error ? lastError : new Error('Vertex AI request failed');

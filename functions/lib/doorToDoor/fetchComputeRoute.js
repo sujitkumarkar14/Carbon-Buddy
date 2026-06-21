@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.fetchComputeRoute = void 0;
 const apiKeys_1 = require("../apiKeys");
+const logger_1 = require("../logger");
 const constants_1 = require("./constants");
 const routeErrors_1 = require("./routeErrors");
 const parseComputeRouteResponse_1 = require("./parseComputeRouteResponse");
@@ -33,14 +34,11 @@ const buildRequestBody = (origin, destination, travelMode, departureTime) => {
     return body;
 };
 const logRoutesFailure = (requestId, travelMode, status, detail) => {
-    console.error(JSON.stringify({
+    (0, logger_1.logStructured)({
         level: 'error',
         message: 'Routes API computeRoutes failed',
-        requestId,
-        travelMode,
-        status,
-        detail: detail.slice(0, 200),
-    }));
+        context: { requestId, travelMode, status, detail: detail.slice(0, 200) },
+    });
 };
 const fetchComputeRoute = async (origin, destination, travelMode, departureTime, requestId) => {
     const apiKey = (0, apiKeys_1.getRoutesKey)();

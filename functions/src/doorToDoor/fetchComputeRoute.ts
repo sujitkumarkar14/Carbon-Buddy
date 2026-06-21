@@ -1,4 +1,5 @@
 import { getRoutesKey } from '../apiKeys';
+import { logStructured } from '../logger';
 import { ROUTES_FIELD_MASK } from './constants';
 import type { RouteWaypoint } from './buildWaypoint';
 import type { RouteErrorCategory } from '../shared/routeErrorCategories';
@@ -54,16 +55,11 @@ const logRoutesFailure = (
   status: number,
   detail: string,
 ): void => {
-  console.error(
-    JSON.stringify({
-      level: 'error',
-      message: 'Routes API computeRoutes failed',
-      requestId,
-      travelMode,
-      status,
-      detail: detail.slice(0, 200),
-    }),
-  );
+  logStructured({
+    level: 'error',
+    message: 'Routes API computeRoutes failed',
+    context: { requestId, travelMode, status, detail: detail.slice(0, 200) },
+  });
 };
 
 export const fetchComputeRoute = async (

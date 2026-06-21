@@ -1,4 +1,5 @@
 import { VertexAI } from '@google-cloud/vertexai';
+import { logStructured } from './logger';
 
 const getProject = (): string =>
   process.env.GCLOUD_PROJECT ?? process.env.GOOGLE_CLOUD_PROJECT ?? 'my-carbonbuddy';
@@ -24,7 +25,12 @@ export const generateWithVertex = async (prompt: string): Promise<string> => {
       if (text) return text;
     } catch (error) {
       lastError = error;
-      console.error(`Vertex generate failed (${location})`, error);
+      logStructured({
+        level: 'error',
+        message: 'Vertex generate failed',
+        context: { location },
+        error: error instanceof Error ? error : new Error(String(error)),
+      });
     }
   }
   throw lastError instanceof Error ? lastError : new Error('Vertex AI request failed');

@@ -8,7 +8,7 @@
 
 **Live app:** [my-carbonbuddy.web.app](https://my-carbonbuddy.web.app)  
 **Repository:** [github.com/sujitkumarkar14/Carbon-Buddy](https://github.com/sujitkumarkar14/Carbon-Buddy)  
-**Judging evidence:** [JUDGING-EVIDENCE.md](JUDGING-EVIDENCE.md)
+**Judging evidence:** [JUDGING-EVIDENCE.md](JUDGING-EVIDENCE.md) · **Code quality:** [CODE_QUALITY.md](CODE_QUALITY.md)
 
 ---
 
@@ -388,10 +388,11 @@ npx vitest run tests/a11y
 
 - [ ] Firestore App Check enforcement in Console
 - [ ] GCP API key restriction hardening (split server keys per API)
-- [ ] Playwright E2E happy path
 - [ ] Firebase Cloud Messaging for saved plan reminders
 - [ ] Regional emission factor profiles
 - [ ] Node 22 + firebase-functions v7 upgrade
+
+Playwright E2E is deprioritized for now — see [CODE_QUALITY.md](CODE_QUALITY.md#testing-strategy) (unit, adapter mocks, and jest-axe cover the happy path without browser CI overhead).
 
 ---
 

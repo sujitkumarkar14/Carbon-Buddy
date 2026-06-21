@@ -29,6 +29,7 @@ export default defineConfig([
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
       '@typescript-eslint/require-await': 'off',
+      'no-console': 'error',
     },
   },
   {
@@ -40,7 +41,13 @@ export default defineConfig([
     rules: {
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
-      'no-console': ['warn', { allow: ['error', 'warn', 'info'] }],
+      'no-console': 'error',
+    },
+  },
+  {
+    files: ['src/lib/logging/logger.ts', 'functions/src/logger.ts'],
+    rules: {
+      'no-console': 'off',
     },
   },
 ]);

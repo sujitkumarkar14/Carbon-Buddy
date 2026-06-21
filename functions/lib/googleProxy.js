@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.getDoorToDoorRoutes = exports.getNearbyTransit = exports.getAirQuality = exports.getRoutes = exports.fetchNearbyPlacesMock = exports.fetchAirQualityMock = exports.fetchRoutesMock = exports.shouldUseMock = void 0;
 const aqiLive_1 = require("./aqiLive");
 const getDoorToDoorRoutes_1 = require("./doorToDoor/getDoorToDoorRoutes");
+const logger_1 = require("./logger");
 const placesLive_1 = require("./placesLive");
 const routesLive_1 = require("./routesLive");
 const shouldUseMock = () => process.env.USE_MOCK_RESPONSES !== 'false';
@@ -71,7 +72,11 @@ const getDoorToDoorRoutes = async (input) => {
         return { ...result, requestId };
     }
     catch {
-        console.error(JSON.stringify({ level: 'error', message: 'getDoorToDoorRoutes failed', requestId }));
+        (0, logger_1.logStructured)({
+            level: 'error',
+            message: 'getDoorToDoorRoutes failed',
+            context: { requestId },
+        });
         return {
             plans: [],
             liveAvailable: false,

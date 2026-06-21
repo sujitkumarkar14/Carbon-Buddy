@@ -4,6 +4,7 @@ import {
   mapCallableCodeToRouteCategory,
   routeErrorUserMessage,
 } from '@/lib/google/doorToDoor/routeErrorMessages';
+import { ROUTE_ERROR_CATEGORIES } from '@shared/routeErrorCategories';
 import type { DoorToDoorPlan } from '@/types/doorToDoor';
 
 const samplePlan = (): DoorToDoorPlan => ({
@@ -56,6 +57,14 @@ describe('route error messages', () => {
     expect(routeErrorUserMessage('ROUTES_KEY_MISSING')).toContain('not configured');
     expect(routeErrorUserMessage()).toContain('route service error');
     expect(routeErrorUserMessage('ROUTES_API_DENIED')).toContain('access denied');
+  });
+
+  it('covers every route error category with fallback copy', () => {
+    for (const category of ROUTE_ERROR_CATEGORIES) {
+      const message = routeErrorUserMessage(category);
+      expect(message).toContain('fallback estimate');
+      expect(message).not.toMatch(/api[_-]?key/i);
+    }
   });
 
   it('maps callable auth codes to route categories', () => {
