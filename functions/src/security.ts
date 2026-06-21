@@ -14,6 +14,7 @@ export const requireAuth = (request: CallableRequest<unknown>): string => {
 
 export const sanitizePromptText = (value: string, maxLength: number): string => {
   const cleaned = value
+    // eslint-disable-next-line no-control-regex -- strip ASCII control chars from user prompts
     .replace(/[\u0000-\u001F\u007F]/g, '')
     .trim()
     .slice(0, maxLength);

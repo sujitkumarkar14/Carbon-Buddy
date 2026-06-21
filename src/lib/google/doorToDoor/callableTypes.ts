@@ -15,11 +15,14 @@ export interface DoorToDoorCallableRequest {
   maxWalkingDistanceMeters?: number;
 }
 
+import type { RouteErrorCategory } from '@shared/routeErrorCategories';
+
 export interface DoorToDoorCallableResponse {
   plans: Array<Record<string, unknown>>;
   liveAvailable: boolean;
   requestId?: string;
   error?: string;
+  errorCategory?: RouteErrorCategory;
 }
 
 export const toCallablePlace = (label: string, place?: PlaceSelection): DoorToDoorCallablePlace => {

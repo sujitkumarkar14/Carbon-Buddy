@@ -5,7 +5,8 @@
   "engines": { "node": "20" },
   "scripts": {
     "build": "node scripts/copy-shared.mjs && tsc",
-    "serve": "npm run build && firebase emulators:start --only functions"
+    "serve": "npm run build && firebase emulators:start --only functions",
+    "lint": "eslint --config ../eslint.config.js ../functions/src"
   },
   "dependencies": {
     "@google-cloud/vertexai": "^1.10.0",

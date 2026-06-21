@@ -148,29 +148,33 @@ export const latLngSchema = z.object({
   lng: z.number().min(-180).max(180),
 });
 
-export const savedTravelPlanSchema = z.object({
-  planId: z.string().min(1).max(80),
-  userId: z.string().min(1).max(128),
-  label: z.string().min(2).max(120),
-  origin: safeLocationText,
-  destination: safeLocationText,
-  departureTime: z.string().min(1).max(40),
-  recurrence: z.enum(['daily', 'weekdays', 'custom']),
-  selectedRouteMode: z.enum([
-    'cab',
-    'own_car',
-    'two_wheeler',
-    'pooling',
-    'public_transport',
-    'walk_public_transport',
-    'walk',
-    'cycle',
-  ]),
-  selectedPlan: z.record(z.string(), z.unknown()),
-  notificationPreference: z.enum(['preview_only', 'none']),
-  createdAt: z.string(),
-  updatedAt: z.string(),
-});
+export const savedTravelPlanSchema = z
+  .object({
+    planId: z.string().min(1).max(80),
+    userId: z.string().min(1).max(128),
+    label: z.string().min(2).max(120),
+    origin: safeLocationText,
+    destination: safeLocationText,
+    departureTime: z.string().min(1).max(40),
+    recurrence: z.enum(['daily', 'weekdays', 'custom']),
+    selectedRouteMode: z.enum([
+      'cab',
+      'own_car',
+      'two_wheeler',
+      'pooling',
+      'public_transport',
+      'walk_public_transport',
+      'walk',
+      'cycle',
+    ]),
+    selectedPlan: z.record(z.string(), z.unknown()),
+    notificationPreference: z.enum(['preview_only', 'none']),
+    createdAt: z.string(),
+    updatedAt: z.string(),
+  })
+  .refine((value) => value.origin.trim().toLowerCase() !== value.destination.trim().toLowerCase(), {
+    message: 'Origin and destination must differ.',
+  });
 
 export const lifestyleParseSchema = carbonProfileSchema.partial().extend({
   city: z.string().min(2).max(100),

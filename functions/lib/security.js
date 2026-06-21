@@ -13,6 +13,7 @@ const requireAuth = (request) => {
 exports.requireAuth = requireAuth;
 const sanitizePromptText = (value, maxLength) => {
     const cleaned = value
+        // eslint-disable-next-line no-control-regex -- strip ASCII control chars from user prompts
         .replace(/[\u0000-\u001F\u007F]/g, '')
         .trim()
         .slice(0, maxLength);

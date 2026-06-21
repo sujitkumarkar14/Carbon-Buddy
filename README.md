@@ -1,11 +1,14 @@
 # Carbon Autopilot
 
+![CI](https://github.com/sujitkumarkar14/Carbon-Buddy/actions/workflows/ci.yml/badge.svg)
+
 **Carbon Autopilot** (also known as **Carbon Buddy**) is a context-aware carbon decision assistant. It helps people understand, track, and reduce emissions through **practical, pre-trip guidance** — not guilt, not after-the-fact calculators.
 
 > *You won't be told to walk a mile on a 40°C summer day.*
 
 **Live app:** [my-carbonbuddy.web.app](https://my-carbonbuddy.web.app)  
-**Repository:** [github.com/sujitkumarkar14/Carbon-Buddy](https://github.com/sujitkumarkar14/Carbon-Buddy)
+**Repository:** [github.com/sujitkumarkar14/Carbon-Buddy](https://github.com/sujitkumarkar14/Carbon-Buddy)  
+**Judging evidence:** [JUDGING-EVIDENCE.md](JUDGING-EVIDENCE.md)
 
 ---
 
@@ -273,7 +276,16 @@ carbon-buddy/
 
 3. For local demo (no keys): keep `VITE_USE_MOCK_PROVIDERS=true`.
 
-4. For live Google/Firebase: set Firebase web config, `VITE_RECAPTCHA_SITE_KEY`, browser Maps key, and Functions server keys per `.env.example`.
+4. For live Google/Firebase: set client vars in `.env.local` only; set server keys in `functions/.env` only (see split below).
+
+### Client vs server env split
+
+| File | Contains |
+|------|----------|
+| **Root `.env.example`** | `VITE_*` only — safe for the browser bundle |
+| **`functions/.env.example`** | `GOOGLE_*`, `USE_MOCK_RESPONSES`, `ENFORCE_APP_CHECK`, Vertex config |
+
+Never put `GOOGLE_ROUTES_API_KEY` or other server secrets in the root Vite env.
 
 ### Key variables
 
@@ -296,13 +308,36 @@ Vertex AI uses Application Default Credentials in Cloud Functions — no client 
 ## Scripts
 
 ```bash
-npm run dev          # Vite dev server
-npm run build        # Production client build → dist/
-npm run validate     # lint + format:check + typecheck + test + functions build + vite build
-npm run test         # Vitest (unit + a11y)
-npm run lint         # ESLint
-npm run format       # Prettier write
+npm run dev              # Vite dev server
+npm run build            # Production client build → dist/
+npm run validate         # lint + format + typecheck + function-length + test + functions build + vite build
+npm run test             # Vitest (unit + a11y)
+npm run test:coverage    # Coverage gate on src/lib, shared, stores
+npm run check:functions  # Max 50 LOC per function declaration
+npm run lint             # ESLint (client + functions/src)
+npm run format           # Prettier write
 ```
+
+### How to verify score criteria
+
+```bash
+npm run validate
+npm run test:coverage
+npm run check:functions
+```
+
+CI runs the same pipeline on every push — see [.github/workflows/ci.yml](.github/workflows/ci.yml).
+
+### Production live / fallback status
+
+| Capability | Live when | Otherwise |
+|------------|-----------|-----------|
+| Maps JS | `VITE_GOOGLE_MAPS_API_KEY` configured | Address search works; map shows status message |
+| Location picker | Browser grants geolocation | Manual pin / search; accuracy radius shown |
+| Google Routes | `USE_MOCK_RESPONSES=false`, valid Routes key, billing, auth/App Check | **Fallback estimate** with safe category label |
+| Weather | Open-Meteo or demo mocks | Labeled in UI |
+
+Geolocation cannot guarantee GPS-only. Location is not saved unless the user saves a plan or profile. See [JUDGING-EVIDENCE.md](JUDGING-EVIDENCE.md).
 
 Deploy:
 

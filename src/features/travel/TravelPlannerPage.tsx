@@ -1,226 +1,44 @@
-import { ensurePlaceCoordinates } from '@/lib/maps/placesAutocomplete';
 import { co2Text } from '@/lib/format/co2';
-import { mapUserFacingError } from '@/lib/firebase/callableErrors';
-import { useCallback, useState } from 'react';
-import { DoorToDoorPlanCard } from '@/components/travel/DoorToDoorPlanCard';
+import { explainDoorToDoorPlan } from '@/lib/planners/doorToDoor/doorToDoorExplain';
 import { MapPicker } from '@/components/maps/MapPicker';
+import { DoorToDoorPlanCard } from '@/components/travel/DoorToDoorPlanCard';
 import { RouteStepsPanel } from '@/components/travel/RouteStepsPanel';
-import { SavePlanPrompt } from '@/components/auth/SavePlanPrompt';
 import { RecommendationHero } from '@/components/ui/RecommendationHero';
 import { AssumptionsPanel } from '@/components/ui/AssumptionsPanel';
-import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
-import { Select } from '@/components/ui/Select';
-import { Modal } from '@/components/ui/Modal';
-import { loadDemoContext } from '@/lib/demo/demoContext';
-import { fallbackUserMessage } from '@/lib/google/doorToDoor/markFallback';
-import { explainDoorToDoorPlan } from '@/lib/planners/doorToDoor/doorToDoorExplain';
-import { getTopDoorToDoorPlan } from '@/lib/planners/doorToDoor/doorToDoorPlanner';
-import {
-  getDoorToDoorProvider,
-  getAirQualityProvider,
-  getWeatherProvider,
-  isDemoMode,
-} from '@/lib/google/providerFactory';
-import { stashPendingAuthSave, clearPendingAuthSave } from '@/lib/firebase/pendingAuthSave';
-import { useAuth } from '@/hooks/useAuth';
-import { parseTravelPlanRequest } from '@/lib/validation/validators';
-import { useCarbonStore } from '@/hooks/useCarbonStore';
-import { useTravelPlans } from '@/hooks/useTravelPlans';
-import type { DoorToDoorPlan, PlaceSelection, TravelPlanRequest } from '@/types/doorToDoor';
-import {
-  continueAsGuest,
-  signInWithEmail,
-  signInWithGoogle,
-  signUpWithEmail,
-} from '@/lib/firebase/auth';
-import { defaultProfile } from '@/stores/carbonStore';
-
-const defaultRequest = (origin: string, destination: string): TravelPlanRequest => ({
-  origin,
-  destination,
-  dateTime: new Date().toISOString(),
-  alone: true,
-  family: false,
-  luggage: false,
-  comfortPriority: 5,
-  timePriority: 6,
-  budgetPriority: 7,
-  safetyConcern: false,
-  maxWalkingDistanceMeters: 1000,
-  maxExtraMinutes: 20,
-});
-
-const sourceLabel = (plan: DoorToDoorPlan | null, demoMode: boolean): string => {
-  if (!plan) return 'Estimate';
-  if (plan.source === 'live') return 'Live Google route';
-  if (plan.source === 'fallback') return 'Fallback estimate';
-  if (demoMode || plan.source === 'demo') return 'Fallback estimate';
-  return 'Estimate';
-};
+import { TravelAuthSaveModal } from './TravelAuthSaveModal';
+import { TravelPlannerForm } from './TravelPlannerForm';
+import { TravelQuickRoutes } from './TravelQuickRoutes';
+import { TravelStatusBanners } from './TravelStatusBanners';
+import { travelSourceLabel } from './travelDefaults';
+import { useTravelPlannerController } from './useTravelPlannerController';
+import { useTravelPlanSave } from './useTravelPlanSave';
 
 export const TravelPlannerPage = () => {
-  const { signedIn } = useAuth();
-  const demoCtx = loadDemoContext();
-  const { profile, weather, aqi, preferenceWeights } = useCarbonStore();
-  const { persistPlan } = useTravelPlans();
-  const initialOrigin = demoCtx?.commuteOrigin ?? 'Spectra Raaya, Siddapura, Bengaluru';
-  const initialDestination = demoCtx?.workDestinationLabel
-    ? `${demoCtx.workDestinationLabel}, Bengaluru`
-    : 'Google Ananta, Bellandur';
-  const [request, setRequest] = useState<TravelPlanRequest>(
-    defaultRequest(initialOrigin, initialDestination),
-  );
-  const [originPlace, setOriginPlace] = useState<PlaceSelection>({ label: initialOrigin });
-  const [destinationPlace, setDestinationPlace] = useState<PlaceSelection>({
-    label: initialDestination,
-  });
-  const [plans, setPlans] = useState<DoorToDoorPlan[]>([]);
-  const [selected, setSelected] = useState<DoorToDoorPlan | null>(null);
-  const [saveDaily, setSaveDaily] = useState(false);
-  const [error, setError] = useState('');
-  const [status, setStatus] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [savePrompt, setSavePrompt] = useState(false);
-  const [pendingPlan, setPendingPlan] = useState<DoorToDoorPlan | null>(null);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [authMode, setAuthMode] = useState<'signup' | 'signin' | null>(null);
-
-  const syncOrigin = useCallback((place: PlaceSelection) => {
-    setOriginPlace(place);
-    setRequest((prev) => ({ ...prev, origin: place.label, originPlace: place }));
-  }, []);
-
-  const syncDestination = useCallback((place: PlaceSelection) => {
-    setDestinationPlace(place);
-    setRequest((prev) => ({ ...prev, destination: place.label, destinationPlace: place }));
-  }, []);
-
-  const runPlan = async (input: TravelPlanRequest): Promise<void> => {
-    setLoading(true);
-    setError('');
-    const resolvedOrigin = await ensurePlaceCoordinates(
-      input.originPlace ?? { label: input.origin },
-    );
-    const resolvedDestination = await ensurePlaceCoordinates(
-      input.destinationPlace ?? { label: input.destination },
-    );
-    const enrichedInput: TravelPlanRequest = {
-      ...input,
-      origin: resolvedOrigin.label,
-      destination: resolvedDestination.label,
-      originPlace: resolvedOrigin,
-      destinationPlace: resolvedDestination,
-    };
-    syncOrigin(resolvedOrigin);
-    syncDestination(resolvedDestination);
-    const parsed = parseTravelPlanRequest(enrichedInput);
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? 'Invalid travel input');
-      setLoading(false);
-      return;
-    }
-    try {
-      const activeProfile = profile ?? defaultProfile();
-      const weatherProvider = getWeatherProvider();
-      const aqiProvider = getAirQualityProvider();
-      const ctx = {
-        profile: activeProfile,
-        weather:
-          weather ??
-          (await weatherProvider.getSnapshot(activeProfile.latitude, activeProfile.longitude)),
-        aqi:
-          aqi ?? (await aqiProvider.getSnapshot(activeProfile.latitude, activeProfile.longitude)),
-        preferenceWeights,
-      };
-      const result = await getDoorToDoorProvider().planRoutes(parsed.data, ctx);
-      setPlans(result);
-      const top = getTopDoorToDoorPlan(result);
-      setSelected(top);
-      setRequest(parsed.data);
-    } catch (err) {
-      setError(mapUserFacingError(err, 'Route planning failed. Check addresses and try again.'));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const top = getTopDoorToDoorPlan(plans);
-  const hero = selected ?? top;
-  const explanation = hero ? explainDoorToDoorPlan(hero, request) : '';
-  const demo = isDemoMode();
-  const usingFallback = plans.some((plan) => plan.source === 'fallback' || plan.source === 'demo');
-  const usingLive = plans.some((plan) => plan.source === 'live');
-
-  const [authError, setAuthError] = useState('');
-
-  const stashPendingSave = useCallback(
-    (plan: DoorToDoorPlan): void => {
-      const label = saveDaily ? `Daily: ${request.origin} → ${request.destination}` : plan.title;
-      stashPendingAuthSave({ type: 'travel_plan', plan, request, label });
-    },
-    [request, saveDaily],
-  );
-
-  const savePlan = async (plan: DoorToDoorPlan): Promise<void> => {
-    setPendingPlan(plan);
-    setAuthError('');
-    if (signedIn) {
-      const label = saveDaily ? `Daily: ${request.origin} → ${request.destination}` : plan.title;
-      await persistPlan(plan, request, label);
-      setStatus('Plan saved to your account.');
-      clearPendingAuthSave();
-      return;
-    }
-    stashPendingSave(plan);
-    setSavePrompt(true);
-  };
-
-  const completeSave = async (): Promise<void> => {
-    if (!pendingPlan) return;
-    const label = saveDaily
-      ? `Daily: ${request.origin} → ${request.destination}`
-      : pendingPlan.title;
-    await persistPlan(pendingPlan, request, label);
-    setStatus('Plan saved to your profile.');
-    setSavePrompt(false);
-    setPendingPlan(null);
-    clearPendingAuthSave();
-  };
-
-  const signInThenSave = async (action: () => Promise<unknown>): Promise<void> => {
-    if (pendingPlan) stashPendingSave(pendingPlan);
-    setAuthError('');
-    try {
-      await action();
-      await completeSave();
-    } catch (err) {
-      setAuthError(
-        mapUserFacingError(err, 'Sign-in failed. Your route is still on screen — try again.'),
-      );
-    }
-  };
+  const planner = useTravelPlannerController();
+  const save = useTravelPlanSave(planner.request, planner.saveDaily);
+  const explanation = planner.hero ? explainDoorToDoorPlan(planner.hero, planner.request) : '';
 
   return (
     <div className="space-y-6">
       <h1 className="text-headline-lg">Door-to-door travel planner</h1>
-      {hero ? (
+      {planner.hero ? (
         <RecommendationHero
-          recommendation={`Recommended: ${hero.title}`}
+          recommendation={`Recommended: ${planner.hero.title}`}
           why={explanation}
           numbers={[
-            `~${hero.co2eSavedComparedToCabKg} kg ${co2Text()} saved vs cab`,
-            `~₹${hero.moneyComparedToCabInr} saved vs cab`,
-            `${hero.timeComparedToCabMinutes >= 0 ? '+' : ''}${hero.timeComparedToCabMinutes} min vs cab`,
-            `Weather: ${hero.weatherSuitability} · AQI: ${hero.aqiSuitability}`,
-            `Source: ${sourceLabel(hero, demo)}`,
+            `~${planner.hero.co2eSavedComparedToCabKg} kg ${co2Text()} saved vs cab`,
+            `~₹${planner.hero.moneyComparedToCabInr} saved vs cab`,
+            `${planner.hero.timeComparedToCabMinutes >= 0 ? '+' : ''}${planner.hero.timeComparedToCabMinutes} min vs cab`,
+            `Weather: ${planner.hero.weatherSuitability} · AQI: ${planner.hero.aqiSuitability}`,
+            `Source: ${travelSourceLabel(planner.hero, planner.demo)}`,
           ]}
-          alternatives={hero.blockedReasons.join('; ') || 'Cab remains available door-to-door.'}
+          alternatives={
+            planner.hero.blockedReasons.join('; ') || 'Cab remains available door-to-door.'
+          }
           confidence={
-            hero.source === 'live'
+            planner.hero.source === 'live'
               ? 'live-ready'
-              : hero.source === 'fallback'
+              : planner.hero.source === 'fallback'
                 ? 'directional'
                 : 'demo'
           }
@@ -232,161 +50,51 @@ export const TravelPlannerPage = () => {
           confidence="directional"
         />
       )}
-      {usingFallback && !demo ? (
-        <p className="text-body-sm text-confidence-estimate" role="status">
-          {fallbackUserMessage}
-        </p>
-      ) : null}
-      {demo ? (
-        <p className="text-body-sm text-confidence-estimate" role="status">
-          Sample route data for this comparison.
-        </p>
-      ) : null}
-      {usingLive ? (
-        <p className="text-body-sm text-confidence-high" role="status">
-          Live route data loaded for this comparison.
-        </p>
-      ) : null}
-      <div className="flex flex-wrap gap-2">
-        <Button
-          variant="ghost"
-          onClick={() => {
-            const next = defaultRequest('Spectra Raaya, Siddapura', 'Google Ananta, Bellandur');
-            syncOrigin({ label: next.origin });
-            syncDestination({ label: next.destination });
-            void runPlan(next);
-          }}
-        >
-          Try Spectra Raaya → Google Ananta
-        </Button>
-        <Button
-          variant="ghost"
-          onClick={() => {
-            const next = defaultRequest('Siddapura, Bengaluru', 'Bellandur, Bengaluru');
-            syncOrigin({ label: next.origin });
-            syncDestination({ label: next.destination });
-            void runPlan(next);
-          }}
-        >
-          Try Siddapura → Bellandur
-        </Button>
-        <Button
-          variant="ghost"
-          onClick={() => {
-            const next = defaultRequest('Bengaluru, India', 'Mysuru, India');
-            syncOrigin({ label: next.origin });
-            syncDestination({ label: next.destination });
-            void runPlan(next);
-          }}
-        >
-          Try Bengaluru → Mysuru
-        </Button>
-      </div>
-      <MapPicker
-        origin={originPlace}
-        destination={destinationPlace}
-        onOriginChange={syncOrigin}
-        onDestinationChange={syncDestination}
-        encodedPolyline={hero?.encodedPolyline}
+      <TravelStatusBanners
+        demo={planner.demo}
+        usingFallback={planner.usingFallback}
+        usingLive={planner.usingLive}
       />
-      <div className="grid gap-4 md:grid-cols-2">
-        <Input
-          id="datetime"
-          label="Date/time"
-          type="datetime-local"
-          value={request.dateTime.slice(0, 16)}
-          onChange={(e) =>
-            setRequest({ ...request, dateTime: new Date(e.target.value).toISOString() })
-          }
-        />
-        <Input
-          id="max-walk"
-          label="Max walking (m)"
-          type="number"
-          value={request.maxWalkingDistanceMeters}
-          onChange={(e) =>
-            setRequest({ ...request, maxWalkingDistanceMeters: Number(e.target.value) })
-          }
-        />
-        <Select
-          id="family"
-          label="Travelling"
-          value={request.family ? 'family' : 'solo'}
-          onChange={(e) =>
-            setRequest({
-              ...request,
-              family: e.target.value === 'family',
-              alone: e.target.value === 'solo',
-            })
-          }
-          options={[
-            { value: 'solo', label: 'Solo' },
-            { value: 'family', label: 'Family' },
-          ]}
-        />
-        <Select
-          id="luggage"
-          label="Luggage"
-          value={request.luggage ? 'yes' : 'no'}
-          onChange={(e) => setRequest({ ...request, luggage: e.target.value === 'yes' })}
-          options={[
-            { value: 'no', label: 'No' },
-            { value: 'yes', label: 'Yes' },
-          ]}
-        />
-        <Select
-          id="safety"
-          label="Safety concern at night"
-          value={request.safetyConcern ? 'yes' : 'no'}
-          onChange={(e) => setRequest({ ...request, safetyConcern: e.target.value === 'yes' })}
-          options={[
-            { value: 'no', label: 'No' },
-            { value: 'yes', label: 'Yes' },
-          ]}
-        />
-        <Input
-          id="max-extra"
-          label="Max extra minutes vs cab"
-          type="number"
-          value={request.maxExtraMinutes}
-          onChange={(e) => setRequest({ ...request, maxExtraMinutes: Number(e.target.value) })}
-        />
-      </div>
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={saveDaily}
-          onChange={(e) => setSaveDaily(e.target.checked)}
-        />
-        Save as daily plan after comparison
-      </label>
-      <Button onClick={() => void runPlan(request)} disabled={loading}>
-        {loading ? 'Planning...' : 'Plan route'}
-      </Button>
-      {error ? (
+      <TravelQuickRoutes onSelect={planner.applyPreset} />
+      <MapPicker
+        origin={planner.originPlace}
+        destination={planner.destinationPlace}
+        onOriginChange={planner.syncOrigin}
+        onDestinationChange={planner.syncDestination}
+        encodedPolyline={planner.hero?.encodedPolyline}
+      />
+      <TravelPlannerForm
+        request={planner.request}
+        saveDaily={planner.saveDaily}
+        loading={planner.loading}
+        onRequestChange={planner.setRequest}
+        onSaveDailyChange={planner.setSaveDaily}
+        onPlan={() => void planner.runPlan(planner.request)}
+      />
+      {planner.error ? (
         <p role="alert" className="text-body-sm text-error">
-          {error}
+          {planner.error}
         </p>
       ) : null}
-      {status ? (
+      {save.status ? (
         <p role="status" className="text-body-sm text-confidence-high">
-          {status}
+          {save.status}
         </p>
       ) : null}
-      {hero ? (
+      {planner.hero ? (
         <RouteStepsPanel
-          legs={hero.legs}
+          legs={planner.hero.legs}
           title="Recommended route steps"
-          liveSource={hero.source}
+          liveSource={planner.hero.source}
         />
       ) : null}
       <div className="grid gap-4 md:grid-cols-2">
-        {plans.map((plan) => (
+        {planner.plans.map((plan) => (
           <DoorToDoorPlanCard
             key={plan.id}
             plan={plan}
-            onSelect={() => setSelected(plan)}
-            onSave={(p) => void savePlan(p)}
+            onSelect={() => planner.setSelected(plan)}
+            onSave={(p) => void save.savePlan(p)}
           />
         ))}
       </div>
@@ -398,59 +106,23 @@ export const TravelPlannerPage = () => {
           'Drag the map pin if the pickup point looks wrong.',
         ]}
       />
-      <SavePlanPrompt
-        open={savePrompt}
-        onClose={() => setSavePrompt(false)}
-        onSaveGuest={() => void continueAsGuest().then(() => completeSave())}
-        onSaveSignedIn={() => void completeSave()}
-        onGoogle={() => void signInThenSave(() => signInWithGoogle())}
-        onEmailSignUp={() => setAuthMode('signup')}
-        onEmailSignIn={() => setAuthMode('signin')}
+      <TravelAuthSaveModal
+        savePromptOpen={save.savePrompt}
+        authMode={save.authMode}
+        authError={save.authError}
+        email={save.email}
+        password={save.password}
+        onClosePrompt={() => save.setSavePrompt(false)}
+        onCloseAuth={() => save.setAuthMode(null)}
+        onEmailChange={save.setEmail}
+        onPasswordChange={save.setPassword}
+        onSaveGuest={save.onSaveGuest}
+        onSaveSignedIn={() => void save.completeSave()}
+        onGoogle={save.onGoogle}
+        onEmailSignUp={() => save.setAuthMode('signup')}
+        onEmailSignIn={() => save.setAuthMode('signin')}
+        onEmailAuth={save.onEmailAuth}
       />
-      {authError ? (
-        <p role="alert" className="text-body-sm text-error">
-          {authError}
-        </p>
-      ) : null}
-      {authMode ? (
-        <Modal
-          open
-          title={authMode === 'signup' ? 'Sign up with email' : 'Sign in with email'}
-          titleId="travel-auth-title"
-          onClose={() => setAuthMode(null)}
-        >
-          <div className="mt-4 grid gap-3">
-            <Input
-              id="auth-email"
-              label="Email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-            <Input
-              id="auth-password"
-              label="Password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-            <Button
-              onClick={() =>
-                void signInThenSave(() =>
-                  authMode === 'signup'
-                    ? signUpWithEmail(email, password)
-                    : signInWithEmail(email, password),
-                ).then(() => setAuthMode(null))
-              }
-            >
-              {authMode === 'signup' ? 'Create account and save' : 'Sign in and save'}
-            </Button>
-            <Button variant="ghost" onClick={() => setAuthMode(null)}>
-              Cancel
-            </Button>
-          </div>
-        </Modal>
-      ) : null}
     </div>
   );
 };

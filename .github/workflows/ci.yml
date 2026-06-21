@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Install functions dependencies
+        run: npm --prefix functions ci
+
+      - name: Validate
+        run: npm run validate
+
+      - name: Coverage
+        run: npm run test:coverage
+
+      - name: Audit root (high+)
+        run: npm audit --audit-level=high
+
+      - name: Audit functions (high+)
+        run: npm --prefix functions audit --audit-level=high

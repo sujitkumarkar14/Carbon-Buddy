@@ -63,15 +63,22 @@ const getNearbyTransit = async (lat, lon) => {
 exports.getNearbyTransit = getNearbyTransit;
 const getDoorToDoorRoutes = async (input) => {
     const requestId = `d2d-${Date.now()}`;
-    if ((0, exports.shouldUseMock)())
-        return { plans: [], liveAvailable: false, requestId };
+    if ((0, exports.shouldUseMock)()) {
+        return { plans: [], liveAvailable: false, requestId, errorCategory: 'ROUTES_KEY_MISSING' };
+    }
     try {
-        const result = await (0, getDoorToDoorRoutes_1.computeDoorToDoorRoutes)(input);
+        const result = await (0, getDoorToDoorRoutes_1.computeDoorToDoorRoutes)(input, requestId);
         return { ...result, requestId };
     }
-    catch (_error) {
+    catch {
         console.error(JSON.stringify({ level: 'error', message: 'getDoorToDoorRoutes failed', requestId }));
-        return { plans: [], liveAvailable: false, requestId, error: 'Live Google route unavailable.' };
+        return {
+            plans: [],
+            liveAvailable: false,
+            requestId,
+            error: 'Live Google route unavailable.',
+            errorCategory: 'ROUTES_UNKNOWN',
+        };
     }
 };
 exports.getDoorToDoorRoutes = getDoorToDoorRoutes;

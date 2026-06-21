@@ -1,4 +1,6 @@
 import { callFunction } from '@/lib/firebase/callable';
+import { isRouteErrorCategory, type RouteErrorCategory } from '@shared/routeErrorCategories';
+import { routeErrorUserMessage } from '@/lib/google/doorToDoor/routeErrorMessages';
 import type { DoorToDoorPlan, TravelPlanRequest } from '@/types/doorToDoor';
 import type { PlanConfidence, RouteDataSource, RouteLeg, RouteMode } from '@/types/doorToDoor';
 import {
@@ -6,6 +8,16 @@ import {
   type DoorToDoorCallableRequest,
   type DoorToDoorCallableResponse,
 } from '@/lib/google/doorToDoor/callableTypes';
+
+export class LiveRouteFetchError extends Error {
+  readonly category: RouteErrorCategory;
+
+  constructor(category: RouteErrorCategory) {
+    super(routeErrorUserMessage(category));
+    this.name = 'LiveRouteFetchError';
+    this.category = category;
+  }
+}
 
 const readString = (value: unknown, fallback = ''): string =>
   typeof value === 'string' ? value : fallback;
@@ -66,6 +78,13 @@ const parsePlan = (raw: Record<string, unknown>): DoorToDoorPlan => ({
   encodedPolyline: typeof raw.encodedPolyline === 'string' ? raw.encodedPolyline : undefined,
 });
 
+const resolveCategory = (response: DoorToDoorCallableResponse): RouteErrorCategory => {
+  if (response.errorCategory && isRouteErrorCategory(response.errorCategory)) {
+    return response.errorCategory;
+  }
+  return 'ROUTES_NO_ROUTE';
+};
+
 export const fetchLiveDoorToDoorPlans = async (
   request: TravelPlanRequest,
 ): Promise<DoorToDoorPlan[]> => {
@@ -82,12 +101,10 @@ export const fetchLiveDoorToDoorPlans = async (
     payload,
   );
   if (response.error) {
-    throw new Error(response.error);
+    throw new LiveRouteFetchError(resolveCategory(response));
   }
   if (!response.liveAvailable || !response.plans.length) {
-    throw new Error(
-      'Live Google routes returned no plans. Pick places from autocomplete or wait for the map to load.',
-    );
+    throw new LiveRouteFetchError(resolveCategory(response));
   }
   return response.plans.map((plan) => parsePlan(plan));
 };

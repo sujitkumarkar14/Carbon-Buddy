@@ -11,8 +11,10 @@
     "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" \"tests/**/*.{ts,tsx}\" \"functions/src/**/*.ts\"",
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
-    "validate": "npm run lint && npm run format:check && npm run typecheck && npm run test && npm --prefix functions run build && npm run build",
+    "check:functions": "node scripts/check-function-length.mjs",
+    "validate": "node functions/scripts/copy-shared.mjs && npm run lint && npm run format:check && npm run typecheck && npm run check:functions && npm run test && npm --prefix functions run build && npm run build",
     "preview": "vite preview"
   },
   "dependencies": {

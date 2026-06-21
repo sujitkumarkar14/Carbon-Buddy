@@ -55,7 +55,7 @@ describe('live door-to-door helpers', () => {
     const [plan] = markPlansAsFallback([basePlan({ source: 'demo' })]);
     expect(plan?.source).toBe('fallback');
     expect(plan?.badges).toContain('Fallback estimate');
-    expect(fallbackUserMessage).toContain('estimated');
+    expect(fallbackUserMessage).toContain('fallback estimate');
   });
 
   it('ranks public transport higher when weather and AQI are safe', () => {
@@ -161,5 +161,103 @@ describe('live door-to-door helpers', () => {
     );
     const walkPlan = enriched.find((p) => p.routeMode === 'walk');
     expect(walkPlan?.blockedReasons.length).toBeGreaterThan(0);
+  });
+
+  it('blocks public transport transfers for family trips with luggage', () => {
+    const pt = basePlan({ routeMode: 'public_transport' });
+    const enriched = enrichLiveDoorToDoorPlans(
+      [pt],
+      {
+        origin: 'A',
+        destination: 'B',
+        dateTime: new Date().toISOString(),
+        alone: false,
+        family: true,
+        luggage: true,
+        comfortPriority: 5,
+        timePriority: 5,
+        budgetPriority: 5,
+        safetyConcern: false,
+        maxWalkingDistanceMeters: 1000,
+        maxExtraMinutes: 20,
+      },
+      {
+        profile: defaultProfile(),
+        weather: {
+          temperatureC: 28,
+          feelsLikeC: 29,
+          rainProbabilityPercent: 10,
+          windSpeedKmh: 8,
+          forecastWindows: [],
+          isDemo: false,
+          fetchedAt: new Date().toISOString(),
+        },
+        aqi: mockAQISnapshot(),
+        preferenceWeights: {
+          cycling: 5,
+          walking: 5,
+          publicTransit: 8,
+          costSensitivity: 5,
+          timeSensitivity: 5,
+        },
+      },
+    );
+    expect(enriched[0]?.blockedReasons).toContain('Family with luggage makes transfers harder');
+  });
+
+  it('adds walking preference badges and compares plans to cab baseline', () => {
+    const cab = basePlan({
+      id: 'cab',
+      routeMode: 'cab',
+      totalCo2eKg: 2,
+      totalCostInr: 200,
+      totalDurationMinutes: 25,
+    });
+    const walkPt = basePlan({
+      totalWalkMeters: 1500,
+      totalCo2eKg: 0.2,
+      totalCostInr: 30,
+      totalDurationMinutes: 40,
+    });
+    const enriched = enrichLiveDoorToDoorPlans(
+      [cab, walkPt],
+      {
+        origin: 'A',
+        destination: 'B',
+        dateTime: new Date().toISOString(),
+        alone: true,
+        family: false,
+        luggage: false,
+        comfortPriority: 5,
+        timePriority: 5,
+        budgetPriority: 5,
+        safetyConcern: false,
+        maxWalkingDistanceMeters: 500,
+        maxExtraMinutes: 20,
+      },
+      {
+        profile: defaultProfile(),
+        weather: {
+          temperatureC: 28,
+          feelsLikeC: 29,
+          rainProbabilityPercent: 10,
+          windSpeedKmh: 8,
+          forecastWindows: [],
+          isDemo: false,
+          fetchedAt: new Date().toISOString(),
+        },
+        aqi: mockAQISnapshot(),
+        preferenceWeights: {
+          cycling: 5,
+          walking: 5,
+          publicTransit: 8,
+          costSensitivity: 5,
+          timeSensitivity: 5,
+        },
+      },
+    );
+    const pt = enriched.find((plan) => plan.routeMode === 'walk_public_transport');
+    expect(pt?.badges).toContain('Walking exceeds preference');
+    expect(pt?.moneyComparedToCabInr).toBeGreaterThan(0);
   });
 });

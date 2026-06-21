@@ -3,12 +3,8 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.fetchComputeRoute = void 0;
 const apiKeys_1 = require("../apiKeys");
 const constants_1 = require("./constants");
-const parseMinutes = (duration) => {
-    if (!duration)
-        return 0;
-    const seconds = Number.parseInt(duration.replace('s', ''), 10);
-    return Math.max(1, Math.round(seconds / 60));
-};
+const routeErrors_1 = require("./routeErrors");
+const parseComputeRouteResponse_1 = require("./parseComputeRouteResponse");
 const normalizeDepartureTime = (dateTime) => {
     if (!dateTime)
         return undefined;
@@ -19,10 +15,7 @@ const normalizeDepartureTime = (dateTime) => {
     const effective = when.getTime() < now ? new Date(now + 60_000) : when;
     return effective.toISOString();
 };
-const fetchComputeRoute = async (origin, destination, travelMode, departureTime) => {
-    const apiKey = (0, apiKeys_1.getRoutesKey)();
-    if (!apiKey)
-        return null;
+const buildRequestBody = (origin, destination, travelMode, departureTime) => {
     const body = {
         origin,
         destination,
@@ -37,6 +30,22 @@ const fetchComputeRoute = async (origin, destination, travelMode, departureTime)
         if (normalized)
             body.departureTime = normalized;
     }
+    return body;
+};
+const logRoutesFailure = (requestId, travelMode, status, detail) => {
+    console.error(JSON.stringify({
+        level: 'error',
+        message: 'Routes API computeRoutes failed',
+        requestId,
+        travelMode,
+        status,
+        detail: detail.slice(0, 200),
+    }));
+};
+const fetchComputeRoute = async (origin, destination, travelMode, departureTime, requestId) => {
+    const apiKey = (0, apiKeys_1.getRoutesKey)();
+    if (!apiKey)
+        return { ok: false, category: 'ROUTES_KEY_MISSING' };
     const response = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
         method: 'POST',
         headers: {
@@ -44,29 +53,18 @@ const fetchComputeRoute = async (origin, destination, travelMode, departureTime)
             'X-Goog-Api-Key': apiKey,
             'X-Goog-FieldMask': constants_1.ROUTES_FIELD_MASK,
         },
-        body: JSON.stringify(body),
+        body: JSON.stringify(buildRequestBody(origin, destination, travelMode, departureTime)),
     });
     if (!response.ok) {
         const detail = await response.text().catch(() => '');
-        console.error(JSON.stringify({
-            level: 'error',
-            message: 'Routes API computeRoutes failed',
-            travelMode,
-            status: response.status,
-            detail: detail.slice(0, 500),
-        }));
-        return null;
+        logRoutesFailure(requestId, travelMode, response.status, detail);
+        return { ok: false, category: (0, routeErrors_1.mapRoutesFailure)(response.status, travelMode, false) };
     }
     const data = (await response.json());
-    const route = data.routes?.[0];
-    if (!route)
-        return null;
-    const steps = route.legs?.flatMap((leg) => leg.steps ?? []) ?? [];
-    return {
-        distanceMeters: route.distanceMeters ?? 0,
-        durationMinutes: parseMinutes(route.duration),
-        encodedPolyline: route.polyline?.encodedPolyline,
-        steps,
-    };
+    const route = (0, parseComputeRouteResponse_1.parseComputeRouteResponse)(data);
+    if (!route) {
+        return { ok: false, category: (0, routeErrors_1.mapRoutesFailure)(response.status, travelMode, false) };
+    }
+    return { ok: true, route };
 };
 exports.fetchComputeRoute = fetchComputeRoute;
