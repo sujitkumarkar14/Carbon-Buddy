@@ -1,0 +1,22 @@
+{
+  "name": "carbon-autopilot-functions",
+  "private": true,
+  "main": "lib/index.js",
+  "engines": { "node": "20" },
+  "scripts": {
+    "build": "node scripts/copy-shared.mjs && tsc",
+    "serve": "npm run build && firebase emulators:start --only functions"
+  },
+  "dependencies": {
+    "@google-cloud/vertexai": "^1.10.0",
+    "firebase-admin": "^13.0.2",
+    "firebase-functions": "^6.3.2",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "typescript": "~5.7.3"
+  },
+  "overrides": {
+    "uuid": "^11.1.1"
+  }
+}

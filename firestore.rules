@@ -1,0 +1,68 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    function validProfile(data) {
+      return data.keys().hasAll([
+          'city', 'latitude', 'longitude', 'commuteDistanceKm', 'vehicle'
+        ])
+        && data.city is string && data.city.size() >= 2 && data.city.size() <= 100
+        && data.latitude is number && data.latitude >= -90 && data.latitude <= 90
+        && data.longitude is number && data.longitude >= -180 && data.longitude <= 180
+        && data.commuteDistanceKm is number && data.commuteDistanceKm >= 0 && data.commuteDistanceKm <= 200
+        && data.vehicle is map
+        && data.vehicle.keys().hasAll(['ownsVehicle', 'fuelType'])
+        && data.vehicle.ownsVehicle is bool
+        && data.vehicle.fuelType is string
+        && data.vehicle.fuelType.size() <= 20;
+    }
+
+    function validRejection(data) {
+      return data.keys().hasAll(['actionId', 'status', 'timestamp'])
+        && data.actionId is string && data.actionId.size() <= 120
+        && data.status is string
+        && data.status in ['accepted', 'rejected', 'alternative']
+        && data.timestamp is string && data.timestamp.size() <= 40;
+    }
+
+    function validTravelPlan(data) {
+      return data.keys().hasAll(['planId', 'userId', 'label', 'origin', 'destination', 'selectedRouteMode', 'createdAt'])
+        && data.planId is string && data.planId.size() <= 80
+        && data.userId is string && data.userId == request.auth.uid
+        && data.label is string && data.label.size() <= 120
+        && data.origin is string && data.origin.size() >= 2 && data.origin.size() <= 200
+        && data.destination is string && data.destination.size() >= 2 && data.destination.size() <= 200
+        && data.selectedRouteMode is string;
+    }
+
+    match /users/{userId}/profile/{docId} {
+      allow read: if isOwner(userId);
+      allow write: if isOwner(userId) && validProfile(request.resource.data);
+    }
+
+    match /users/{userId}/rejections/{docId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && validRejection(request.resource.data);
+      allow update, delete: if false;
+    }
+
+    match /users/{userId}/travelPlans/{planId} {
+      allow read: if isOwner(userId);
+      allow create, update: if isOwner(userId) && validTravelPlan(request.resource.data);
+      allow delete: if isOwner(userId);
+    }
+
+    match /users/{userId}/dailyPlans/{planId} {
+      allow read: if isOwner(userId);
+      allow create, update: if isOwner(userId) && validTravelPlan(request.resource.data);
+      allow delete: if isOwner(userId);
+    }
+
+    match /rateLimits/{docId} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,11 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.hasLiveMapsKeys = exports.getAqiKey = exports.getPlacesKey = exports.getRoutesKey = void 0;
+const getRoutesKey = () => process.env.GOOGLE_ROUTES_API_KEY ?? '';
+exports.getRoutesKey = getRoutesKey;
+const getPlacesKey = () => process.env.GOOGLE_PLACES_API_KEY ?? '';
+exports.getPlacesKey = getPlacesKey;
+const getAqiKey = () => process.env.GOOGLE_AIR_QUALITY_API_KEY ?? '';
+exports.getAqiKey = getAqiKey;
+const hasLiveMapsKeys = () => Boolean((0, exports.getRoutesKey)() && (0, exports.getPlacesKey)() && (0, exports.getAqiKey)());
+exports.hasLiveMapsKeys = hasLiveMapsKeys;
