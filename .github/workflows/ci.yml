@@ -34,3 +34,53 @@ jobs:
 
       - name: Audit functions (high+)
         run: npm --prefix functions audit --audit-level=high
+
+  # Separate, non-blocking job: a flaky E2E run must not fail the main CI badge.
+  e2e:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    env:
+      VITE_USE_MOCK_PROVIDERS: 'true'
+      PLAYWRIGHT_BASE_URL: 'http://localhost:4173'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Build (mock providers)
+        run: npm run build
+
+      - name: Start preview server
+        run: npm run preview -- --port 4173 &
+
+      - name: Wait for preview to respond
+        run: |
+          for i in $(seq 1 60); do
+            if curl -sSf http://localhost:4173 > /dev/null; then
+              echo "Preview is up"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Preview did not respond in time" >&2
+          exit 1
+
+      - name: Run Playwright happy-path test
+        run: npm run test:e2e
+
+      - name: Upload Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7

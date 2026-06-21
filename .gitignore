@@ -10,6 +10,15 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+
+# Test coverage output
+coverage
+
+# Playwright E2E artifacts
+/test-results
+/playwright-report
+/blob-report
+/playwright/.cache
 .firebase
 *.local
 .env

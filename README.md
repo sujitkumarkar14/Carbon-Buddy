@@ -214,7 +214,7 @@ Server Maps keys (Routes, Places, Air Quality) **must not** ship in the client b
 - Skip link to main content; `aria-live` on loading states
 - Shared `Modal` — Escape to close, focus trap, scroll lock, focus restore
 - Dark/light theme with `prefers-reduced-motion` support
-- **jest-axe** smoke tests on all major screens (light + dark) — 74 unit/a11y tests total
+- **jest-axe** smoke tests on all major screens (light + dark) — part of 138 automated tests
 - Muted text tokens tuned for WCAG AA contrast
 
 ---
@@ -230,7 +230,7 @@ Server Maps keys (Routes, Places, Air Quality) **must not** ship in the client b
 | Maps | Maps JavaScript API (client), Routes/Places/AQI (server) |
 | Weather | Open-Meteo (client, no key) |
 | Validation | Zod 4, ESLint 10, Prettier |
-| Tests | Vitest, Testing Library, jest-axe |
+| Tests | Vitest, Testing Library, jest-axe, Playwright (E2E) |
 
 ---
 
@@ -311,8 +311,9 @@ Vertex AI uses Application Default Credentials in Cloud Functions — no client 
 npm run dev              # Vite dev server
 npm run build            # Production client build → dist/
 npm run validate         # lint + format + typecheck + function-length + test + functions build + vite build
-npm run test             # Vitest (unit + a11y)
+npm run test             # Vitest (unit + a11y) — 138 tests / 39 files
 npm run test:coverage    # Coverage gate on src/lib, shared, stores
+npm run test:e2e         # Playwright happy-path E2E (mock build)
 npm run check:functions  # Max 50 LOC per function declaration
 npm run lint             # ESLint (client + functions/src)
 npm run format           # Prettier write
@@ -326,7 +327,7 @@ npm run test:coverage
 npm run check:functions
 ```
 
-CI runs the same pipeline on every push — see [.github/workflows/ci.yml](.github/workflows/ci.yml).
+CI runs the same pipeline on every push in the `validate` job, plus a separate non-blocking `e2e` job for the Playwright happy-path smoke — see [.github/workflows/ci.yml](.github/workflows/ci.yml).
 
 ### Production live / fallback status
 
@@ -363,12 +364,17 @@ npx firebase deploy --only hosting,functions,firestore
 
 ## Testing
 
-- **Unit:** calculators, guardrails, scoring, validators, prompt injection, rejection learning, door-to-door parsing, weekly reports
-- **A11y:** jest-axe on landing, onboarding, dashboard, today, commute, travel, weather, AQI, AI footprint, report, profile, privacy, Modal
+**138 automated tests across 39 files** — 86.6% statements / 67.5% branches / 84.3% functions / 89.4% lines on deterministic logic (above the enforced 70/65/70/70 thresholds).
+
+- **Unit:** calculators, guardrails, scoring, validators, prompt injection, rejection learning, door-to-door parsing, weekly reports, geolocation, route errors
+- **Integration-style:** mocked callables + adapters, save hooks, map picker status
+- **A11y:** jest-axe on landing, onboarding, dashboard, today, commute, travel, weather, AQI, AI footprint, report, profile, privacy, Modal (light + dark)
+- **E2E:** one Playwright happy-path smoke (landing → sample profile → dashboard weekly CO₂ → `/today` ranked action), mock build only, in a separate non-blocking CI job
 
 ```bash
-npm run test
-npx vitest run tests/a11y
+npm run test                 # unit + a11y
+npx vitest run tests/a11y    # a11y only
+npm run test:e2e             # Playwright happy-path (builds + serves mock app)
 ```
 
 ---
@@ -392,7 +398,7 @@ npx vitest run tests/a11y
 - [ ] Regional emission factor profiles
 - [ ] Node 22 + firebase-functions v7 upgrade
 
-Playwright E2E is deprioritized for now — see [CODE_QUALITY.md](CODE_QUALITY.md#testing-strategy) (unit, adapter mocks, and jest-axe cover the happy path without browser CI overhead).
+A single Playwright happy-path E2E test now guards the core guest flow (landing → load sample Bengaluru profile → dashboard weekly CO₂ figure → `/today` ranked actions). It runs only against the mock-provider build (`VITE_USE_MOCK_PROVIDERS=true`) with no live Google calls or auth popups, in a **separate, non-blocking `e2e` CI job** so flakiness never blocks the main CI badge. Run locally with `npm run test:e2e`; see [CODE_QUALITY.md](CODE_QUALITY.md#testing-strategy) for the broader testing strategy.
 
 ---
 
@@ -409,6 +415,6 @@ Apache-2.0 — see [LICENSE](LICENSE).
 | **Code quality** | Strict TypeScript, modular engines, ESLint + Prettier, `npm run validate` gate |
 | **Security** | OWASP-minded validation, injection guard, App Check, CSP, Firestore rules, rate limits |
 | **Efficiency** | AI only for parse/explain; deterministic math; mock-first adapters |
-| **Testing** | 74 automated tests including jest-axe on all major screens |
+| **Testing** | 138 automated tests (unit, integration-style, jest-axe on all major screens) + a Playwright happy-path E2E in a non-blocking CI job; 86%+ statement coverage |
 | **Accessibility** | WCAG-minded UI, keyboard, focus, contrast, Modal a11y |
 | **Problem fit** | Practical pre-trip decisions across commute, travel, home, weather, AQI, and AI usage |

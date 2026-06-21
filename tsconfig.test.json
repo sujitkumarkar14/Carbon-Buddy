@@ -22,5 +22,6 @@
       "@shared/*": ["shared/*"]
     }
   },
-  "include": ["tests", "src", "shared"]
+  "include": ["tests", "src", "shared"],
+  "exclude": ["tests/e2e"]
 }

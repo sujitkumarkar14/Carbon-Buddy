@@ -97,12 +97,13 @@ Client never reads server env vars. Maps JS uses a referrer-restricted browser k
 | Integration-style | `tests/unit/fetchLiveRoutes.test.ts`, `liveDoorToDoorAdapter.test.ts` | Mocked callables and adapters |
 | Accessibility | `tests/a11y/`, `tests/unit/modal.a11y.test.tsx` | jest-axe smoke |
 | Firestore rules contract | `tests/firestore/firestore.rules.test.ts` | Rules source + Zod fixture alignment |
+| E2E (smoke) | `tests/e2e/happy-path.spec.ts` | Single Playwright guest happy-path against the mock build |
 
 **Coverage:** `npm run test:coverage` enforces thresholds on deterministic logic (`src/lib`, `shared`, `src/stores`). Firebase adapters, demo helpers, and thin integration wrappers are excluded because they require emulator/network setup.
 
 **Firestore emulator tests:** Not used. `@firebase/rules-unit-testing` plus the Firestore emulator adds Java/runtime setup, port conflicts, and CI flakiness for marginal gain over contract tests + Zod validation that mirror write payloads. Revisit if the rules grow substantially more complex.
 
-**Playwright E2E:** Deprioritized. A happy-path browser test (onboarding → dashboard → today actions) would need Playwright browser installs, a served build with mock Firebase env, and CI orchestration on top of the existing Vitest + jest-axe gates. Unit, adapter-mock, and accessibility tests already cover the ranked-action and onboarding logic deterministically; revisit E2E when saved-plan or auth flows need regression protection beyond those layers.
+**Playwright E2E:** One intentionally narrow happy-path test (`tests/e2e/happy-path.spec.ts`): landing → load sample Bengaluru profile → dashboard weekly CO₂ figure → `/today` ranked action card. It runs only against the mock-provider build (`VITE_USE_MOCK_PROVIDERS=true`) — no live Google API calls and no real auth popups — using the local guest path only. It runs in a **separate, non-blocking `e2e` GitHub Actions job** (`continue-on-error: true`) so a flaky browser run cannot fail the main CI badge, which stays gated on the deterministic `validate` job. Scope is deliberately kept to one smoke flow; deeper journeys remain covered by unit, adapter-mock, and accessibility tests rather than more brittle browser coverage.
 
 ---
 

@@ -90,8 +90,10 @@ export const useAppBootstrap = (): void => {
 
 export const persistProfile = async (profile: ReturnType<typeof defaultProfile>): Promise<void> => {
   const db = getFirebaseDb();
+  // No remote DB (Firebase unconfigured / mock mode): skip auth + persistence cleanly.
+  if (!db) return;
   const uid = await ensureAnonymousAuth();
-  if (db && uid) {
+  if (uid) {
     await saveProfileRemote(db, uid, profile);
   }
 };
